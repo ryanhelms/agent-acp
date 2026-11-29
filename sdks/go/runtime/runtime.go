@@ -68,8 +68,8 @@ type Config struct {
 	// CompactionUpdates opts in to v1 ID-addressed compaction state.
 	CompactionUpdates bool
 	// PromptSuggestions advertises support for receiving prompt suggestions.
-	// V1 uses a boolean marker for Claude adapter compatibility. V2 uses
-	// the ACP draft's object marker for text and resource-link suggestions.
+	// Both wire versions use the ACP draft's object marker for text and
+	// resource-link suggestions.
 	PromptSuggestions bool
 	// ModelOnResume enforces an approved model before returning a resumed session.
 	ModelOnResume string

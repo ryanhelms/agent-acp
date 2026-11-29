@@ -2,10 +2,13 @@ package runtime
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -20,17 +23,21 @@ type suggestionHandshake struct {
 }
 
 func TestPromptSuggestionsNegotiation(t *testing.T) {
-	withoutSuggestions := map[string]any{}
+	elicitation := map[string]any{"form": map[string]any{}}
+	withoutSuggestions := map[string]any{"elicitation": elicitation}
 	otherV1Capabilities := map[string]any{
-		"subagents": map[string]any{},
-		"session":   map[string]any{"notices": map[string]any{}, "compaction": map[string]any{}},
+		"elicitation": elicitation,
+		"subagents":   map[string]any{},
+		"session":     map[string]any{"notices": map[string]any{}, "compaction": map[string]any{}},
 	}
 	v1Suggestions := map[string]any{
-		"subagents": map[string]any{},
-		"session":   map[string]any{"notices": map[string]any{}, "compaction": map[string]any{}, "promptSuggestions": true},
+		"elicitation": elicitation,
+		"subagents":   map[string]any{},
+		"session":     map[string]any{"notices": map[string]any{}, "compaction": map[string]any{}, "promptSuggestions": map[string]any{}},
 	}
 	v2Suggestions := map[string]any{
-		"session": map[string]any{"promptSuggestions": map[string]any{}},
+		"elicitation": elicitation,
+		"session":     map[string]any{"promptSuggestions": map[string]any{}},
 	}
 	for _, tc := range []struct {
 		name    string
@@ -55,6 +62,9 @@ func TestPromptSuggestionsNegotiation(t *testing.T) {
 				Env:             map[string]string{"ACP_SUGGESTION_TEST_OFFERS": string(offers)},
 				ProtocolVersion: tc.offers[0].Version, PromptSuggestions: tc.enabled,
 				ChildSessions: true, NoticeUpdates: true, CompactionUpdates: true,
+				Elicitation: &Elicitation{Form: true, Create: func(context.Context, ElicitationRequest) (ElicitationResponse, error) {
+					return ElicitationResponse{}, nil
+				}},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -71,6 +81,38 @@ func TestPromptSuggestionsNegotiation(t *testing.T) {
 				t.Fatalf("negotiated version = %d, %v; want %d", got, err, want)
 			}
 		})
+	}
+}
+
+func TestPromptSuggestionsV1HarnessParser(t *testing.T) {
+	// Exercise the generated parser bundled with the pinned local Claude harness.
+	parser, err := filepath.Abs("../../../harnesses/local/node_modules/@agentclientprotocol/sdk/dist/v1/unstable/schema/zod.gen.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(parser); os.IsNotExist(err) {
+		t.Skip("install the pinned harnesses with npm ci --prefix harnesses/local")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	config := Config{PromptSuggestions: true}
+	request, err := json.Marshal(config.initializeParams(1, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-e", `
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const { zInitializeRequest } = await import(pathToFileURL(process.argv[1]));
+const request = zInitializeRequest.parse(JSON.parse(readFileSync(0, "utf8")));
+assert.deepStrictEqual(request.clientCapabilities?.session?.promptSuggestions, {});
+`, parser)
+	cmd.Stdin = bytes.NewReader(request)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("v1 harness parser did not preserve the capability: %v\n%s", err, output)
 	}
 }
 

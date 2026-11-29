@@ -217,7 +217,7 @@ func (config Config) initializeParams(version int, caps map[string]any) map[stri
 			session["compaction"] = empty{}
 		}
 		if config.PromptSuggestions {
-			session["promptSuggestions"] = true
+			session["promptSuggestions"] = empty{}
 		}
 		capabilities["session"] = session
 	}

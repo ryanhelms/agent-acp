@@ -24,6 +24,7 @@ policy:
     # actions: {commit: confirm}  # optional tighter ceiling for one operation
   # allow_auto_pr_publication: true  # permit automatic PR creation with its feature-branch push
   # max_approval_window: 15m     # caps the user's approval_window (default 5m)
+  allow_agent_promotion: true
   protected_branches: [main, develop]
   coordinator_merge: true # the coordinator merges task PRs into develop
   test_cmd: go -C sdks/go test ./...

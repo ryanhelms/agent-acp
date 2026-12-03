@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -195,24 +196,28 @@ func (r *Runtime) connectWithCapabilities(ctx context.Context, handle transport.
 }
 
 func (config Config) initializeParams(version int, caps map[string]any) map[string]any {
-	if caps == nil {
-		caps = make(map[string]any)
-	}
+	capabilities := make(map[string]any, len(caps))
+	maps.Copy(capabilities, caps)
 	info := map[string]string{"name": "agent-acp", "version": "1"}
 	if version == 2 {
-		return map[string]any{"protocolVersion": version, "info": info, "capabilities": caps}
+		if config.PromptSuggestions {
+			capabilities["session"] = map[string]any{"promptSuggestions": empty{}}
+		}
+		return map[string]any{"protocolVersion": version, "info": info, "capabilities": capabilities}
 	}
-	capabilities := caps
 	if config.ChildSessions {
 		capabilities["subagents"] = empty{}
 	}
-	if config.NoticeUpdates || config.CompactionUpdates {
+	if config.NoticeUpdates || config.CompactionUpdates || config.PromptSuggestions {
 		session := map[string]any{}
 		if config.NoticeUpdates {
 			session["notices"] = empty{}
 		}
 		if config.CompactionUpdates {
 			session["compaction"] = empty{}
+		}
+		if config.PromptSuggestions {
+			session["promptSuggestions"] = empty{}
 		}
 		capabilities["session"] = session
 	}

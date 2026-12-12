@@ -18,4 +18,4 @@ Work on the portable SDK in this repository. The public vocabulary is sessions, 
 
 ## Repository workflow
 
-This repository has its own release lifecycle. Worktree checkouts belong under `~/.worktrees/agent-acp/<worktree-name>/`. Keep tools, templates and generated source here. Agent Commander and other consumers depend on released packages or a local development workspace.
+`develop` is the integration branch and `main` holds releases. Only the developer merges a release PR into `main`. Work on each task in its own branch and worktree under `~/.worktrees/agent-acp/`, and open one PR into `develop`. This repository keeps `Co-Authored-By` trailers in commits. Keep tools, templates and generated source here. Agent Commander and other consumers depend on released packages or a local development workspace.
